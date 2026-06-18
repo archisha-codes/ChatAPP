@@ -1,14 +1,17 @@
 import { useRef, useState, useEffect } from "react";
 import { useChatStore } from "../store/useChatStore";
+import { useAuthStore } from "../store/useAuthStore";
 import { X, Image, Send } from "lucide-react";
 
-const MessageInput = () => {
+const MessageInput = ({ replyTo, setReplyTo }) => {
   const [text, setText] = useState("");
   const [imagePreview, setImagePreview] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
   const [shakeSend, setShakeSend] = useState(false);
   const fileInputRef = useRef(null);
-  const { sendMessage } = useChatStore();
+  
+  const { sendMessage, selectedUser } = useChatStore();
+  const { authUser } = useAuthStore();
 
   // Manage showing preview with fade and scale
   useEffect(() => {
@@ -33,7 +36,6 @@ const MessageInput = () => {
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
     if (!file?.type.startsWith("image/")) {
-      // Optionally show a toast or alert here for invalid file
       return;
     }
 
@@ -54,8 +56,18 @@ const MessageInput = () => {
     if (!text.trim() && !imagePreview) return;
 
     try {
+      let messageContent = text.trim();
+
+      // If we are replying to a message, prefix it
+      if (replyTo) {
+        const senderName = replyTo.senderId === authUser._id ? "You" : (selectedUser?.fullName || "User");
+        const replySnippet = replyTo.text ? replyTo.text.substring(0, 60) : (replyTo.image ? "📷 Image" : "");
+        messageContent = `[ReplyTo:${senderName}:${replySnippet}] ${messageContent}`;
+        if (setReplyTo) setReplyTo(null);
+      }
+
       await sendMessage({
-        text: text.trim(),
+        text: messageContent,
         image: imagePreview,
       });
 
@@ -94,15 +106,15 @@ const MessageInput = () => {
         /* Input glow pulse on focus */
         @keyframes inputGlowPulse {
           0%, 100% {
-            box-shadow: 0 0 6px 2px rgba(99,102,241, 0.6);
+            box-shadow: 0 0 6px 2px rgba(34, 197, 94, 0.4);
           }
           50% {
-            box-shadow: 0 0 10px 4px rgba(99,102,241, 0.9);
+            box-shadow: 0 0 10px 4px rgba(34, 197, 94, 0.6);
           }
         }
-        input:focus {
+        .whatsapp-input:focus {
           animation: inputGlowPulse 2.5s ease-in-out infinite;
-          border-color: #6366f1; /* indigo-500 */
+          border-color: #22c55e; /* green-500 */
         }
 
         /* Buttons hover and focus effects */
@@ -112,11 +124,10 @@ const MessageInput = () => {
         .btn-animated:hover:not(:disabled),
         .btn-animated:focus-visible:not(:disabled) {
           transform: scale(1.05);
-          box-shadow: 0 6px 12px rgb(99 102 241 / 0.5); /* indigo shadow */
+          box-shadow: 0 4px 10px rgba(34, 197, 94, 0.3);
         }
         .btn-animated:active:not(:disabled) {
           transform: scale(0.95);
-          box-shadow: 0 3px 6px rgb(99 102 241 / 0.4);
         }
 
         /* Send button shake when disabled and clicked */
@@ -134,11 +145,33 @@ const MessageInput = () => {
           transition: color 0.3s ease;
         }
         input:focus::placeholder {
-          color: rgba(99,102,241, 0.5); /* lighter indigo */
+          color: rgba(34, 197, 94, 0.5);
         }
       `}</style>
 
-     <div className="p-4 w-full bg-base-100 text-base-content">
+      <div className="p-4 w-full bg-base-100 border-t border-base-300 text-base-content z-20">
+        
+        {/* Reply Preview Bar */}
+        {replyTo && (
+          <div className="mb-3 p-3 bg-base-200 border-l-4 border-emerald-500 rounded-r-lg flex justify-between items-center text-sm shadow-sm animate-fadeSlideInBounce duration-300">
+            <div className="flex flex-col min-w-0">
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                Replying to {replyTo.senderId === authUser._id ? "You" : (selectedUser?.fullName || "User")}
+              </span>
+              <span className="text-base-content/70 truncate text-xs mt-0.5">
+                {replyTo.text || (replyTo.image ? "📷 Image attachment" : "Attachment")}
+              </span>
+            </div>
+            <button
+              onClick={() => setReplyTo && setReplyTo(null)}
+              type="button"
+              className="p-1 rounded-full hover:bg-base-300 text-base-content/50 transition-colors"
+              aria-label="Cancel reply"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
 
         {(imagePreview || showPreview) && (
           <div
@@ -174,12 +207,12 @@ const MessageInput = () => {
               placeholder="Type a message..."
               value={text}
               onChange={(e) => setText(e.target.value)}
-               className="w-full rounded-lg border border-base-300 bg-base-200
-    px-4 py-2
-    placeholder:text-base-content/50
-    focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1
-    transition-all duration-300"
-/>
+              className="w-full rounded-full border border-base-300 bg-base-200
+                px-5 py-2.5
+                placeholder:text-base-content/50
+                focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1
+                transition-all duration-300 whatsapp-input text-sm"
+            />
             <input
               type="file"
               accept="image/*"
@@ -190,27 +223,32 @@ const MessageInput = () => {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className={`hidden sm:flex btn btn-circle justify-center items-center
+              className="flex btn btn-circle justify-center items-center btn-sm
                 bg-transparent border border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400
-                hover:bg-indigo-100 dark:hover:bg-indigo-700 hover:text-indigo-600 dark:hover:text-indigo-300
-                active:scale-90 transition-transform duration-200 btn-animated`}
+                hover:bg-emerald-100 dark:hover:bg-emerald-800 hover:text-emerald-600 dark:hover:text-emerald-300
+                active:scale-90 transition-transform duration-200 btn-animated"
               aria-label="Upload image"
             >
-              <Image size={20} />
+              <Image size={18} />
             </button>
           </div>
           <button
             type="submit"
             disabled={!text.trim() && !imagePreview}
             onClick={handleSendClick}
-            className={`btn btn-sm btn-circle flex justify-center items-center
-              bg-indigo-600 text-white disabled:bg-indigo-300 disabled:text-white/70
-              hover:bg-indigo-700 active:scale-90 transition-transform duration-200
+            className={`btn btn-circle btn-md flex justify-center items-center
+              bg-emerald-600 text-white disabled:bg-emerald-300 disabled:text-white/70
+              hover:bg-emerald-700 active:scale-90 transition-transform duration-200
               shadow-md btn-animated
+              text-emerald-100
+              size-10
+              min-h-10
+              h-10
+              w-10
               ${shakeSend ? "shake" : ""}`}
             aria-label="Send message"
           >
-            <Send size={22} />
+            <Send size={18} />
           </button>
         </form>
       </div>
