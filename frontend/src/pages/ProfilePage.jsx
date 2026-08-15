@@ -1,148 +1,218 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useAuthStore } from "../store/useAuthStore";
-import { Camera, User, Mail } from "lucide-react";
+import { Camera, Mail, User, ArrowLeft } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const ProfilePage = () => {
   const { authUser, isUpdatingProfile, updateProfile } = useAuthStore();
   const [selectedImg, setSelectedImg] = useState(null);
-  const [loaded, setLoaded] = useState(false);
-
-  // Trigger fade/scale animation on mount
-  useEffect(() => {
-    setLoaded(true);
-  }, []);
+  const navigate = useNavigate();
 
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
     const reader = new FileReader();
     reader.readAsDataURL(file);
-
     reader.onload = async () => {
-      const base64Image = reader.result;
-      setSelectedImg(base64Image);
-      await updateProfile({ profilePic: base64Image });
+      setSelectedImg(reader.result);
+      await updateProfile({ profilePic: reader.result });
     };
   };
 
   return (
     <div
-      className={`
-        min-h-screen flex flex-col items-center justify-center bg-gradient-to-tr
-        from-indigo-50 via-white to-indigo-100 dark:from-gray-900 dark:via-gray-800 dark:to-indigo-900
-        p-6 space-y-10 text-gray-900 dark:text-gray-100
-        transition-all duration-700 ease-in-out
-        ${loaded ? "opacity-100 scale-100" : "opacity-0 scale-95"}
-      `}
+      style={{
+        minHeight: "100vh",
+        background: "#111b21",
+        color: "#e9edef",
+        display: "flex",
+        flexDirection: "column",
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+      }}
     >
-      {/* Header */}
-      <header className="text-center space-y-2">
-        <h1 className="text-4xl font-extrabold tracking-tight">Profile</h1>
-        <p className="text-gray-600 dark:text-gray-400 text-lg font-light">
-          Your profile information
-        </p>
-      </header>
-
-      {/* Avatar with glowing/pulse on upload and inline label */}
-      <div className="relative flex flex-col items-center gap-4 pb-6">
-        <div
-          className={`
-            rounded-full p-1
-            ${isUpdatingProfile ? "animate-pulse shadow-lg shadow-indigo-500/70" : "shadow-md"}
-            transition-shadow duration-500 ease-in-out
-            ring-4 ring-indigo-300 dark:ring-indigo-600
-          `}
-          aria-live="polite"
-          aria-busy={isUpdatingProfile}
-        >
-          <img
-            src={selectedImg || authUser?.profilePic || "/avatar.png"}
-            alt="Profile"
-            className="w-32 h-32 rounded-full object-cover select-none"
-            loading="lazy"
-            draggable={false}
-            key={selectedImg || authUser?.profilePic} // retrigger animation on change
-          />
-        </div>
-
-        {/* Inline text + camera icon */}
-        <label
-          htmlFor="avatar-upload"
-          className="flex items-center gap-2 cursor-pointer select-none text-gray-700 dark:text-gray-300
-            hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors duration-300"
-          aria-label="Upload new profile picture"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              document.getElementById("avatar-upload")?.click();
-            }
+      {/* ─── WhatsApp-style Top Header Bar ─────────────────────── */}
+      <div
+        style={{
+          background: "#202c33",
+          borderBottom: "1px solid #222d34",
+          padding: "0.75rem 1.25rem",
+          display: "flex",
+          alignItems: "center",
+          gap: 16,
+          position: "sticky",
+          top: 0,
+          zIndex: 50
+        }}
+      >
+        <button
+          onClick={() => navigate(-1)}
+          style={{
+            background: "none",
+            border: "none",
+            color: "#00a884",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "0.3rem 0.5rem",
+            borderRadius: 8,
+            fontSize: "0.88rem",
+            fontWeight: 600
           }}
         >
-          <span className="text-sm">
-            {isUpdatingProfile
-              ? "Uploading your new photo..."
-              : "Click to upload your photo"}
-          </span>
-          <Camera
-            className="w-5 h-5 text-indigo-600 dark:text-indigo-400 hover:scale-110 active:scale-95
-            transition-transform duration-300 animate-bounce-slow hover:animate-bounce"
-          />
-          <input
-            type="file"
-            id="avatar-upload"
-            className="hidden"
-            accept="image/*"
-            onChange={handleImageUpload}
-            disabled={isUpdatingProfile}
-          />
-        </label>
+          <ArrowLeft size={20} />
+          <span>Back</span>
+        </button>
+        <h1 style={{ fontSize: "1.1rem", fontWeight: 700, margin: 0, color: "#e9edef" }}>
+          Profile
+        </h1>
       </div>
 
-      {/* Info card with gradients and shadows */}
-      <section
-        className="
-          w-full max-w-md space-y-6
-          bg-gradient-to-br from-white to-indigo-50 dark:from-indigo-900 dark:to-indigo-800
-          rounded-3xl p-8
-          shadow-xl
-          transition-shadow duration-500 ease-in-out
-        "
+      {/* ─── Profile Content ─────────────────────────────────────── */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          padding: "2rem 1.5rem",
+          flex: 1
+        }}
       >
-        {/* Full Name */}
-        <div className="flex items-center space-x-3">
-          <User className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
-          <span className="font-semibold text-lg">Full Name</span>
-        </div>
-        <p className="pl-10 text-gray-800 dark:text-gray-300 text-base truncate">
-          {authUser?.fullName || "N/A"}
-        </p>
+        {/* Avatar Section with WhatsApp green banner */}
+        <div
+          style={{
+            width: "100%",
+            maxWidth: 520,
+            background: "#202c33",
+            borderRadius: 16,
+            overflow: "hidden",
+            border: "1px solid #222d34",
+            boxShadow: "0 8px 24px rgba(0,0,0,0.4)"
+          }}
+        >
+          {/* Green Banner */}
+          <div style={{ height: 120, background: "#00a884", position: "relative" }} />
 
-        {/* Email */}
-        <div className="flex items-center space-x-3 mt-6">
-          <Mail className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
-          <span className="font-semibold text-lg">Email Address</span>
-        </div>
-        <p className="pl-10 text-gray-800 dark:text-gray-300 text-base truncate">
-          {authUser?.email || "N/A"}
-        </p>
+          {/* Avatar overlapping the banner */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: -60, paddingBottom: "2rem" }}>
+            <div style={{ position: "relative" }}>
+              <img
+                src={selectedImg || authUser?.profilePic || "/avatar.png"}
+                alt="Profile"
+                style={{
+                  width: 120,
+                  height: 120,
+                  borderRadius: "50%",
+                  objectFit: "cover",
+                  border: "4px solid #202c33",
+                  boxShadow: "0 4px 16px rgba(0,0,0,0.5)"
+                }}
+              />
+              <label
+                htmlFor="profile-upload"
+                style={{
+                  position: "absolute",
+                  bottom: 4,
+                  right: 4,
+                  width: 36,
+                  height: 36,
+                  borderRadius: "50%",
+                  background: "#00a884",
+                  color: "#fff",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.4)"
+                }}
+                title="Change Profile Photo"
+              >
+                <Camera size={18} />
+                <input
+                  id="profile-upload"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  disabled={isUpdatingProfile}
+                  style={{ display: "none" }}
+                />
+              </label>
+            </div>
 
-        {/* Account Info */}
-        <h2 className="font-semibold text-2xl mt-10 mb-4 border-b border-indigo-300 pb-2 dark:border-indigo-600">
-          Account Information
-        </h2>
+            <h2 style={{ fontSize: "1.4rem", fontWeight: 700, margin: "0.75rem 0 0.25rem", color: "#e9edef" }}>
+              {authUser?.fullName || "User"}
+            </h2>
+            <p style={{ fontSize: "0.85rem", color: "#00a884", margin: 0, fontWeight: 600 }}>
+              Online
+            </p>
+            <span style={{ fontSize: "0.78rem", color: "#8696a0", marginTop: 4 }}>
+              {isUpdatingProfile ? "Updating photo..." : "Tap camera icon to update photo"}
+            </span>
+          </div>
 
-        <div className="flex justify-between text-indigo-700 dark:text-indigo-300 font-medium">
-          <span>Member Since</span>
-          <span>{authUser?.createdAt ? authUser.createdAt.split("T")[0] : "N/A"}</span>
-        </div>
+          {/* Info Rows */}
+          <div style={{ borderTop: "1px solid #222d34" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                padding: "1rem 1.5rem",
+                borderBottom: "1px solid #222d34"
+              }}
+            >
+              <User size={20} style={{ color: "#00a884", flexShrink: 0 }} />
+              <div>
+                <span style={{ fontSize: "0.72rem", color: "#8696a0", textTransform: "uppercase", letterSpacing: "0.5px", display: "block" }}>
+                  Your Name
+                </span>
+                <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "#e9edef" }}>
+                  {authUser?.fullName || "User"}
+                </span>
+              </div>
+            </div>
 
-        <div className="flex justify-between text-indigo-700 dark:text-indigo-300 font-medium">
-          <span>Account Status</span>
-          <span>Active</span>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                padding: "1rem 1.5rem",
+                borderBottom: "1px solid #222d34"
+              }}
+            >
+              <Mail size={20} style={{ color: "#00a884", flexShrink: 0 }} />
+              <div>
+                <span style={{ fontSize: "0.72rem", color: "#8696a0", textTransform: "uppercase", letterSpacing: "0.5px", display: "block" }}>
+                  Email Address
+                </span>
+                <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "#e9edef" }}>
+                  {authUser?.email || "N/A"}
+                </span>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                padding: "1rem 1.5rem"
+              }}
+            >
+              <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#25d366", flexShrink: 0 }} />
+              <div>
+                <span style={{ fontSize: "0.72rem", color: "#8696a0", textTransform: "uppercase", letterSpacing: "0.5px", display: "block" }}>
+                  Member Since
+                </span>
+                <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "#e9edef" }}>
+                  {authUser?.createdAt ? new Date(authUser.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "Active"}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
+      </div>
     </div>
   );
 };

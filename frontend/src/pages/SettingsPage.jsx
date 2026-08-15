@@ -1,146 +1,240 @@
 import { THEMES } from "../constants";
-import { useThemeStore } from "../store/useThemeStore";
-import { Send } from "lucide-react";
-import { useEffect, useState } from "react";
-
-const PREVIEW_MESSAGES = [
-  { id: 1, content: "hey! How's it going?", isSent: false, time: "11:02 AM" },
-  { id: 2, content: "I'm doing great! Just working on some new features.", isSent: true, time: "11:03 AM" },
-];
+import { useThemeStore, WALLPAPERS } from "../store/useThemeStore";
+import { Palette, Check, ArrowLeft, Image as ImageIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 const SettingsPage = () => {
-  const { theme, setTheme } = useThemeStore();
-
-  // For animating messages on mount
-  const [visibleMessages, setVisibleMessages] = useState([]);
-
-  useEffect(() => {
-    let i = 0;
-    const interval = setInterval(() => {
-      if (i >= PREVIEW_MESSAGES.length) {
-        clearInterval(interval);
-        return;
-      }
-      setVisibleMessages((msgs) => [...msgs, PREVIEW_MESSAGES[i]]);
-      i++;
-    }, 350);
-    return () => clearInterval(interval);
-  }, []);
+  const { theme, setTheme, wallpaper, setWallpaper } = useThemeStore();
+  const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen p-6 bg-base-200 text-base-content flex flex-col items-center">
-      <h2 className="text-3xl font-bold mb-3">Theme</h2>
-      <p className="mb-8 text-sm text-gray-500 max-w-md text-center">
-        Choose a theme for your chat interface
-      </p>
-
-      {/* Theme Buttons */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 mb-12 max-w-4xl w-full px-4">
-        {THEMES.map((t) => (
-          <button
-            key={t}
-            onClick={() => setTheme(t)}
-            className={`
-              p-3 rounded-md border font-semibold text-sm
-              transition-transform transition-colors duration-300 ease-in-out
-              focus:outline-none focus:ring-2 focus:ring-indigo-500
-              ${theme === t 
-                ? "border-indigo-600 bg-indigo-600 text-white shadow-lg transform scale-105" 
-                : "border-gray-300 bg-white hover:bg-indigo-50 hover:text-indigo-700"
-              }
-              `}
-            >
-            {t}
-          </button>
-        ))}
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "var(--wa-bg)",
+        color: "var(--wa-text-primary)",
+        display: "flex",
+        flexDirection: "column",
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+      }}
+    >
+      {/* ─── WhatsApp-style Sticky Header ───────────────────────── */}
+      <div
+        style={{
+          background: "var(--wa-panel)",
+          borderBottom: "1px solid var(--wa-border)",
+          padding: "0.75rem 1.25rem",
+          display: "flex",
+          alignItems: "center",
+          gap: 16,
+          position: "sticky",
+          top: 0,
+          zIndex: 50
+        }}
+      >
+        <button
+          onClick={() => navigate(-1)}
+          style={{
+            background: "none",
+            border: "none",
+            color: "var(--wa-accent)",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "0.3rem 0.5rem",
+            borderRadius: 8,
+            fontSize: "0.88rem",
+            fontWeight: 600
+          }}
+        >
+          <ArrowLeft size={20} />
+          <span>Back</span>
+        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <Palette size={20} style={{ color: "var(--wa-accent)" }} />
+          <h1 style={{ fontSize: "1.1rem", fontWeight: 700, margin: 0, color: "var(--wa-text-primary)" }}>
+            Settings & Themes
+          </h1>
+        </div>
       </div>
 
-      {/* Preview Chat */}
-      <div
-        className="
-          max-w-md w-full bg-base-100 rounded-2xl shadow-xl p-6
-          flex flex-col
-          transition-shadow duration-300
-        "
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between mb-5 border-b border-gray-300 pb-3">
-          <div>
-            <p className="font-semibold text-lg">John Doe</p>
-            <p
-              className="
-                text-xs text-green-500 font-semibold flex items-center gap-2
-                animate-pulse
-              "
-            >
-              ● Online
+      {/* ─── Settings Content ────────────────────────────────────── */}
+      <div style={{ padding: "1.5rem", flex: 1, overflowY: "auto" }}>
+
+        {/* 1. Theme Section */}
+        <div
+          style={{
+            background: "var(--wa-panel)",
+            borderRadius: 16,
+            border: "1px solid var(--wa-border)",
+            overflow: "hidden",
+            maxWidth: 680,
+            margin: "0 auto 1.5rem"
+          }}
+        >
+          <div style={{ padding: "1rem 1.5rem", borderBottom: "1px solid var(--wa-border)" }}>
+            <p style={{ fontSize: "0.72rem", color: "var(--wa-accent)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px", margin: 0 }}>
+              Chat Theme Appearance
+            </p>
+            <p style={{ fontSize: "0.82rem", color: "var(--wa-text-secondary)", margin: "4px 0 0" }}>
+              Choose your preferred global color theme
             </p>
           </div>
-          <span className="text-xs text-gray-500 select-none">Now</span>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: "0.85rem 1.5rem",
+              borderBottom: "1px solid var(--wa-border)",
+              background: "rgba(0,0,0,0.15)"
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 8, background: "var(--wa-accent)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Check size={16} color="#fff" />
+              </div>
+              <div>
+                <span style={{ fontSize: "0.88rem", fontWeight: 600, color: "var(--wa-text-primary)" }}>Active Theme</span>
+                <span style={{ fontSize: "0.78rem", color: "var(--wa-text-secondary)", display: "block" }}>{theme}</span>
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))",
+              gap: "0.65rem",
+              padding: "1.25rem 1.5rem"
+            }}
+          >
+            {THEMES.map((t) => {
+              const isSelected = theme === t;
+              return (
+                <button
+                  key={t}
+                  onClick={() => setTheme(t)}
+                  style={{
+                    padding: "0.75rem 0.5rem",
+                    borderRadius: 10,
+                    border: isSelected ? "2px solid var(--wa-accent)" : "1px solid var(--wa-border)",
+                    background: isSelected ? "rgba(0, 168, 132, 0.15)" : "var(--wa-bg)",
+                    color: isSelected ? "var(--wa-accent)" : "var(--wa-text-secondary)",
+                    fontSize: "0.82rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    transition: "all 0.2s"
+                  }}
+                >
+                  {isSelected && <Check size={14} />}
+                  {t}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Messages List */}
-        <div className="flex flex-col space-y-3 mb-6">
-          {visibleMessages.length === 0
-            ? null
-            : visibleMessages.map((msg) => {
-                if (!msg) return null;
-                return (
-                  <div
-                    key={msg.id}
-                    className={`
-                      p-3 rounded-lg max-w-[75%] relative text-sm shadow-md
-                      transition-transform transition-opacity duration-500 ease-out
-                      ${
-                        msg.isSent
-                          ? "self-end bg-gradient-to-r from-indigo-600 to-purple-600 text-white"
-                          : "self-start bg-gradient-to-r from-gray-200 to-gray-300 text-gray-800"
-                      }
-                    `}
-                    style={{
-                      opacity: 1,
-                      transform: "translateY(0)",
-                      animation: "fadeSlideIn 0.5s ease forwards",
-                    }}
-                  >
-                    {msg.content}
-                    <span className="block text-xs text-right mt-1 opacity-70 select-none">
-                      {msg.time}
-                    </span>
-                  </div>
-                );
-              })}
+        {/* 2. Wallpaper Section */}
+        <div
+          style={{
+            background: "var(--wa-panel)",
+            borderRadius: 16,
+            border: "1px solid var(--wa-border)",
+            overflow: "hidden",
+            maxWidth: 680,
+            margin: "0 auto 1.5rem"
+          }}
+        >
+          <div style={{ padding: "1rem 1.5rem", borderBottom: "1px solid var(--wa-border)", display: "flex", alignItems: "center", gap: 10 }}>
+            <ImageIcon size={18} style={{ color: "var(--wa-accent)" }} />
+            <div>
+              <p style={{ fontSize: "0.72rem", color: "var(--wa-accent)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px", margin: 0 }}>
+                Chat Wallpaper Background
+              </p>
+              <p style={{ fontSize: "0.82rem", color: "var(--wa-text-secondary)", margin: "4px 0 0" }}>
+                Select a custom wallpaper pattern or background color for conversation rooms
+              </p>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
+              gap: "0.75rem",
+              padding: "1.25rem 1.5rem"
+            }}
+          >
+            {WALLPAPERS.map((wp) => {
+              const isSelected = wallpaper === wp.id;
+              return (
+                <button
+                  key={wp.id}
+                  onClick={() => setWallpaper(wp.id)}
+                  style={{
+                    height: 80,
+                    borderRadius: 12,
+                    border: isSelected ? "2px solid var(--wa-accent)" : "1px solid var(--wa-border)",
+                    background: wp.style?.background || "var(--wa-bg)",
+                    backgroundImage: wp.style?.backgroundImage || "none",
+                    cursor: "pointer",
+                    position: "relative",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: "0.5rem",
+                    boxShadow: isSelected ? "0 0 12px rgba(0, 168, 132, 0.4)" : "none",
+                    transition: "transform 0.2s"
+                  }}
+                >
+                  <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "#ffffff", textShadow: "0 1px 3px rgba(0,0,0,0.8)" }}>
+                    {wp.name}
+                  </span>
+                  {isSelected && (
+                    <div style={{ position: "absolute", top: 6, right: 6, width: 20, height: 20, borderRadius: "50%", background: "var(--wa-accent)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <Check size={12} color="#fff" />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Input and Send */}
-        <div className="flex items-center border-t pt-3">
-          <input
-            type="text"
-            placeholder="Type a message"
-            disabled
-            className="
-              flex-grow px-3 py-2 rounded-lg border border-gray-300 text-sm bg-base-100
-              cursor-not-allowed opacity-60
-              transition-opacity duration-300
-            "
-          />
-          <Send className="ml-3 w-6 h-6 text-gray-400 opacity-60 transition-colors duration-300" />
+        {/* 3. About Section */}
+        <div
+          style={{
+            background: "var(--wa-panel)",
+            borderRadius: 16,
+            border: "1px solid var(--wa-border)",
+            overflow: "hidden",
+            maxWidth: 680,
+            margin: "0 auto"
+          }}
+        >
+          <div style={{ padding: "1rem 1.5rem", borderBottom: "1px solid var(--wa-border)" }}>
+            <p style={{ fontSize: "0.72rem", color: "var(--wa-accent)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px", margin: 0 }}>
+              About
+            </p>
+          </div>
+          <div style={{ padding: "0.85rem 1.5rem", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ fontSize: "0.9rem", color: "var(--wa-text-primary)" }}>WhatsApp Web Clone</span>
+            <span style={{ fontSize: "0.82rem", color: "var(--wa-text-secondary)" }}>v1.0.0</span>
+          </div>
+          <div style={{ padding: "0.85rem 1.5rem", borderTop: "1px solid var(--wa-border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ fontSize: "0.9rem", color: "var(--wa-text-primary)" }}>End-to-end encrypted</span>
+            <span style={{ fontSize: "0.82rem", color: "var(--wa-accent)" }}>🔒 Active</span>
+          </div>
         </div>
       </div>
-
-      {/* Animations styles */}
-      <style>{`
-        @keyframes fadeSlideIn {
-          0% {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          100% {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
     </div>
   );
 };

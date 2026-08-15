@@ -1,3 +1,202 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ─── Global WhatsApp Color System ────────────────────────── */
+:root {
+  --wa-teal: #00a884;
+  --wa-teal-dark: #008069;
+  --wa-teal-light: #25d366;
+  --wa-blue: #53bdeb;
+  --wa-danger: #f15c6d;
+
+  /* Default CSS Theme Variables */
+  --wa-bg: #111b21;
+  --wa-panel: #202c33;
+  --wa-hover: #2a3942;
+  --wa-sent: #005c4b;
+  --wa-recv: #202c33;
+  --wa-border: #222d34;
+  --wa-rail: #111b21;
+  --wa-accent: #00a884;
+  --wa-accent-light: #25d366;
+  --wa-text-primary: #e9edef;
+  --wa-text-secondary: #8696a0;
+}
+
+/* Light Theme Overrides */
+[data-theme="light"],
+[data-theme="cupcake"],
+[data-theme="emerald"],
+[data-theme="garden"],
+[data-theme="lofi"],
+[data-theme="pastel"],
+[data-theme="autumn"],
+[data-theme="lemonade"] {
+  --wa-bg: #eae6df;
+  --wa-panel: #ffffff;
+  --wa-hover: #f0f2f5;
+  --wa-sent: #d9fdd3;
+  --wa-recv: #ffffff;
+  --wa-border: #e9edef;
+  --wa-rail: #f0f2f5;
+  --wa-accent: #00a884;
+  --wa-accent-light: #25d366;
+  --wa-text-primary: #111b21;
+  --wa-text-secondary: #667781;
+}
+
+/* Sakura / Valentine Pink Theme */
+[data-theme="valentine"],
+[data-theme="sakura"],
+[data-theme="fantasy"] {
+  --wa-bg: #2b101c;
+  --wa-panel: #3b1728;
+  --wa-hover: #4e1f35;
+  --wa-sent: #80234a;
+  --wa-recv: #3b1728;
+  --wa-border: #52223a;
+  --wa-rail: #230d17;
+  --wa-accent: #e91e63;
+  --wa-accent-light: #f48fb1;
+  --wa-text-primary: #fce4ec;
+  --wa-text-secondary: #f48fb1;
+}
+
+/* Cyberpunk / Synthwave Theme */
+[data-theme="cyberpunk"],
+[data-theme="synthwave"] {
+  --wa-bg: #1a103c;
+  --wa-panel: #261655;
+  --wa-hover: #372078;
+  --wa-sent: #671485;
+  --wa-recv: #261655;
+  --wa-border: #3b2282;
+  --wa-rail: #130a2e;
+  --wa-accent: #ff007f;
+  --wa-accent-light: #00f0ff;
+  --wa-text-primary: #ffffff;
+  --wa-text-secondary: #b69df8;
+}
+
+/* ─── Base Reset ────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--wa-bg);
+  color: var(--wa-text-primary);
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ─── Custom WhatsApp Scrollbar ─────────────────────────── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(134, 150, 160, 0.25) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(134, 150, 160, 0.25);
+  border-radius: 3px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(134, 150, 160, 0.45);
+}
+
+/* ─── WhatsApp Chat Background Pattern (Doodle Wallpaper) ── */
+.whatsapp-chat-bg {
+  background-color: var(--wa-bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M10 10h1v1h-1zm20 20h1v1h-1zm40 10h1v1h-1zm-10-20h1v1h-1zM30 50h1v1h-1zm30 15h1v1h-1zm-40-5c0-1.1.9-2 2-2h6c1.1 0 2 .9 2 2v4c0 1.1-.9 2-2 2h-6c-1.1 0-2-.9-2-2v-4zm38 35c0-1.1.9-2 2-2h6c1.1 0 2 .9 2 2v4c0 1.1-.9 2-2 2h-6c-1.1 0-2-.9-2-2v-4zm-30-21c0-2.8-2.2-5-5-5s-5 2.2-5 5c0 1.3.5 2.5 1.3 3.4l-1.3 2.6 2.6-1.3c.9.8 2.1 1.3 3.4 1.3 2.8 0 5-2.2 5-5zm40 10c0-2.8-2.2-5-5-5s-5 2.2-5 5c0 1.3.5 2.5 1.3 3.4l-1.3 2.6 2.6-1.3c.9.8 2.1 1.3 3.4 1.3 2.8 0 5-2.2 5-5z' fill='%238696a0' fill-opacity='0.04'/%3E%3C/svg%3E");
+}
+
+/* ─── Document / PDF Card Styling (Matching WhatsApp Web) ─ */
+.wa-doc-card {
+  background: var(--wa-bg);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  width: 100%;
+  max-width: 320px;
+}
+
+.wa-doc-banner {
+  background: var(--wa-sent);
+  color: #ffffff;
+  padding: 0.75rem 1rem;
+  font-weight: 700;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.wa-doc-body {
+  padding: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--wa-panel);
+}
+
+.wa-pdf-icon {
+  width: 32px;
+  height: 38px;
+  background: #ea4335;
+  color: #ffffff;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+/* ─── Waveform Animation for Voice Notes ───────────────── */
+@keyframes wavePulse {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+
+.voice-wave-bar {
+  animation: wavePulse 1.2s ease-in-out infinite;
+}
+
+/* ─── Pulsing Call Animation ───────────────────────────── */
+@keyframes callRinging {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(0, 168, 132, 0.7);
+  }
+  70% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 20px rgba(0, 168, 132, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(0, 168, 132, 0);
+  }
+}
+
+.anim-calling {
+  animation: callRinging 1.8s infinite;
+}

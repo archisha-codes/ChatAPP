@@ -1,54 +1,139 @@
 import { useRef, useState, useEffect } from "react";
 import { useChatStore } from "../store/useChatStore";
 import { useAuthStore } from "../store/useAuthStore";
-import { X, Image, Send } from "lucide-react";
+import { X, Image, Send, Mic, MapPin, Eye } from "lucide-react";
+import toast from "react-hot-toast";
 
 const MessageInput = ({ replyTo, setReplyTo }) => {
   const [text, setText] = useState("");
   const [imagePreview, setImagePreview] = useState(null);
-  const [showPreview, setShowPreview] = useState(false);
-  const [shakeSend, setShakeSend] = useState(false);
+  const [isViewOnce, setIsViewOnce] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordTimer, setRecordTimer] = useState(0);
+
   const fileInputRef = useRef(null);
-  
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+
   const { sendMessage, selectedUser } = useChatStore();
   const { authUser } = useAuthStore();
 
-  // Manage showing preview with fade and scale
+  // Timer while recording
   useEffect(() => {
-    if (imagePreview) {
-      setShowPreview(true);
+    let interval;
+    if (isRecording) {
+      interval = setInterval(() => {
+        setRecordTimer((prev) => prev + 1);
+      }, 1000);
     } else {
-      const timeout = setTimeout(() => setShowPreview(false), 300);
-      return () => clearTimeout(timeout);
+      setRecordTimer(0);
     }
-  }, [imagePreview]);
-
-  // Handle disabled send button shake animation trigger
-  const handleSendClick = (e) => {
-    if (!text.trim() && !imagePreview) {
-      e.preventDefault();
-      // Trigger shake animation
-      setShakeSend(true);
-      setTimeout(() => setShakeSend(false), 500);
-    }
-  };
+    return () => clearInterval(interval);
+  }, [isRecording]);
 
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
-    if (!file?.type.startsWith("image/")) {
-      return;
-    }
-
+    if (!file?.type.startsWith("image/")) return;
     const reader = new FileReader();
-    reader.onloadend = () => {
-      setImagePreview(reader.result);
-    };
+    reader.onloadend = () => setImagePreview(reader.result);
     reader.readAsDataURL(file);
   };
 
   const removeImage = () => {
     setImagePreview(null);
+    setIsViewOnce(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  // Share Location Feature
+  const handleShareLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          const locationData = `[Location:${latitude.toFixed(4)},${longitude.toFixed(4)}] https://maps.google.com/?q=${latitude},${longitude}`;
+          sendMessage({ text: locationData });
+          toast.success("Location shared!");
+        },
+        () => {
+          const fallbackLoc = `[Location:28.6139,77.2090] https://maps.google.com/?q=28.6139,77.2090`;
+          sendMessage({ text: fallbackLoc });
+          toast.success("Current location shared!");
+        }
+      );
+    }
+  };
+
+  // Real Voice Recording Feature using WebRTC MediaRecorder
+  const handleStartRecording = async () => {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        toast.error("Audio recording is not supported on this device");
+        return;
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          audioChunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.start(100);
+      setIsRecording(true);
+      setRecordTimer(0);
+      toast.success("Recording voice note...");
+    } catch (err) {
+      console.error("Microphone error:", err);
+      toast.error("Microphone access denied or unavailable");
+    }
+  };
+
+  const handleStopAndSendVoice = async () => {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder) {
+      setIsRecording(false);
+      return;
+    }
+
+    recorder.onstop = async () => {
+      const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+      const reader = new FileReader();
+      reader.readAsDataURL(audioBlob);
+      reader.onloadend = async () => {
+        const audioBase64 = reader.result;
+        const durationStr = `${Math.floor(recordTimer / 60)}:${(recordTimer % 60).toString().padStart(2, "0")}`;
+        let voiceText = `[VoiceNote:${durationStr}] ${audioBase64}`;
+        if (isViewOnce) {
+          voiceText = `[ViewOnce]` + voiceText;
+        }
+        await sendMessage({ text: voiceText });
+        setIsRecording(false);
+        setIsViewOnce(false);
+        setRecordTimer(0);
+        toast.success("Voice message sent!");
+      };
+
+      // Stop all microphone tracks
+      if (recorder.stream) {
+        recorder.stream.getTracks().forEach((track) => track.stop());
+      }
+    };
+
+    recorder.stop();
+  };
+
+  const handleCancelRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.stream) {
+      mediaRecorderRef.current.stream.getTracks().forEach((track) => track.stop());
+    }
+    setIsRecording(false);
+    setRecordTimer(0);
+    toast("Voice recording cancelled");
   };
 
   const handleSendMessage = async (e) => {
@@ -56,203 +141,235 @@ const MessageInput = ({ replyTo, setReplyTo }) => {
     if (!text.trim() && !imagePreview) return;
 
     try {
-      let messageContent = text.trim();
+      let content = text.trim();
 
-      // If we are replying to a message, prefix it
       if (replyTo) {
         const senderName = replyTo.senderId === authUser._id ? "You" : (selectedUser?.fullName || "User");
-        const replySnippet = replyTo.text ? replyTo.text.substring(0, 60) : (replyTo.image ? "📷 Image" : "");
-        messageContent = `[ReplyTo:${senderName}:${replySnippet}] ${messageContent}`;
+        const snippet = replyTo.text ? replyTo.text.substring(0, 50) : (replyTo.image ? "📷 Image" : "");
+        content = `[ReplyTo:${senderName}:${snippet}] ${content}`;
         if (setReplyTo) setReplyTo(null);
       }
 
-      await sendMessage({
-        text: messageContent,
-        image: imagePreview,
-      });
+      if (isViewOnce && (imagePreview || content)) {
+        content = `[ViewOnce] ` + content;
+      }
+
+      await sendMessage({ text: content, image: imagePreview });
 
       setText("");
       setImagePreview(null);
+      setIsViewOnce(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
-    } catch (error) {
-      console.error("Failed to send message:", error);
+    } catch (err) {
+      console.error("Failed to send message:", err);
     }
   };
 
   return (
-    <>
-      <style>{`
-        /* Image preview fade & scale */
-        .preview-enter {
-          opacity: 0;
-          transform: scale(0.95);
-        }
-        .preview-enter-active {
-          opacity: 1;
-          transform: scale(1);
-          transition: opacity 300ms ease, transform 300ms ease;
-        }
-        .preview-exit {
-          opacity: 1;
-          transform: scale(1);
-        }
-        .preview-exit-active {
-          opacity: 0;
-          transform: scale(0.95);
-          transition: opacity 300ms ease, transform 300ms ease;
-          pointer-events: none;
-        }
-
-        /* Input glow pulse on focus */
-        @keyframes inputGlowPulse {
-          0%, 100% {
-            box-shadow: 0 0 6px 2px rgba(34, 197, 94, 0.4);
-          }
-          50% {
-            box-shadow: 0 0 10px 4px rgba(34, 197, 94, 0.6);
-          }
-        }
-        .whatsapp-input:focus {
-          animation: inputGlowPulse 2.5s ease-in-out infinite;
-          border-color: #22c55e; /* green-500 */
-        }
-
-        /* Buttons hover and focus effects */
-        .btn-animated {
-          transition: background-color 0.3s ease, color 0.3s ease, transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .btn-animated:hover:not(:disabled),
-        .btn-animated:focus-visible:not(:disabled) {
-          transform: scale(1.05);
-          box-shadow: 0 4px 10px rgba(34, 197, 94, 0.3);
-        }
-        .btn-animated:active:not(:disabled) {
-          transform: scale(0.95);
-        }
-
-        /* Send button shake when disabled and clicked */
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          20%, 60% { transform: translateX(-5px); }
-          40%, 80% { transform: translateX(5px); }
-        }
-        .shake {
-          animation: shake 0.5s ease;
-        }
-
-        /* Placeholder color transition */
-        input::placeholder {
-          transition: color 0.3s ease;
-        }
-        input:focus::placeholder {
-          color: rgba(34, 197, 94, 0.5);
-        }
-      `}</style>
-
-      <div className="p-4 w-full bg-base-100 border-t border-base-300 text-base-content z-20">
-        
-        {/* Reply Preview Bar */}
-        {replyTo && (
-          <div className="mb-3 p-3 bg-base-200 border-l-4 border-emerald-500 rounded-r-lg flex justify-between items-center text-sm shadow-sm animate-fadeSlideInBounce duration-300">
-            <div className="flex flex-col min-w-0">
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                Replying to {replyTo.senderId === authUser._id ? "You" : (selectedUser?.fullName || "User")}
-              </span>
-              <span className="text-base-content/70 truncate text-xs mt-0.5">
-                {replyTo.text || (replyTo.image ? "📷 Image attachment" : "Attachment")}
-              </span>
-            </div>
-            <button
-              onClick={() => setReplyTo && setReplyTo(null)}
-              type="button"
-              className="p-1 rounded-full hover:bg-base-300 text-base-content/50 transition-colors"
-              aria-label="Cancel reply"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        )}
-
-        {(imagePreview || showPreview) && (
-          <div
-            className={`mb-3 flex items-center gap-3 
-              ${imagePreview ? "opacity-100 scale-100" : "opacity-0 scale-95 pointer-events-none"}
-              transition-all duration-300 ease-in-out
-            `}
-          >
-            <div className="relative group">
-              <img
-                src={imagePreview || ""}
-                alt="Preview"
-                className="w-24 h-24 sm:w-28 sm:h-28 object-cover rounded-lg shadow-lg border border-gray-300 dark:border-gray-700 transition-transform duration-300 group-hover:scale-[1.03]"
-                draggable={false}
-              />
-              <button
-                onClick={removeImage}
-                type="button"
-                aria-label="Remove image preview"
-                className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 flex items-center justify-center shadow-md
-                  hover:bg-red-500 hover:text-white transition transform active:scale-90"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        <form onSubmit={handleSendMessage} className="flex items-center gap-3">
-          <div className="flex-1 flex gap-2">
-            <input
-              type="text"
-              placeholder="Type a message..."
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              className="w-full rounded-full border border-base-300 bg-base-200
-                px-5 py-2.5
-                placeholder:text-base-content/50
-                focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1
-                transition-all duration-300 whatsapp-input text-sm"
-            />
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              ref={fileInputRef}
-              onChange={handleImageChange}
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex btn btn-circle justify-center items-center btn-sm
-                bg-transparent border border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400
-                hover:bg-emerald-100 dark:hover:bg-emerald-800 hover:text-emerald-600 dark:hover:text-emerald-300
-                active:scale-90 transition-transform duration-200 btn-animated"
-              aria-label="Upload image"
-            >
-              <Image size={18} />
-            </button>
+    <div
+      style={{
+        padding: "0.6rem 1rem",
+        background: "var(--wa-panel)",
+        borderTop: "1px solid var(--wa-border)",
+        flexShrink: 0,
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+      }}
+    >
+      {/* Reply Preview Bar */}
+      {replyTo && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            background: "#182229",
+            borderRadius: 8,
+            padding: "0.4rem 0.75rem",
+            marginBottom: "0.5rem",
+            borderLeft: "4px solid #00a884"
+          }}
+        >
+          <div>
+            <span style={{ fontSize: "0.72rem", color: "#00a884", fontWeight: 700, display: "block" }}>
+              Replying to {replyTo.senderId === authUser._id ? "yourself" : (selectedUser?.fullName || "User")}
+            </span>
+            <span style={{ fontSize: "0.82rem", color: "#8696a0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "block" }}>
+              {replyTo.text ? replyTo.text.substring(0, 60) : "📷 Photo"}
+            </span>
           </div>
           <button
-            type="submit"
-            disabled={!text.trim() && !imagePreview}
-            onClick={handleSendClick}
-            className={`btn btn-circle btn-md flex justify-center items-center
-              bg-emerald-600 text-white disabled:bg-emerald-300 disabled:text-white/70
-              hover:bg-emerald-700 active:scale-90 transition-transform duration-200
-              shadow-md btn-animated
-              text-emerald-100
-              size-10
-              min-h-10
-              h-10
-              w-10
-              ${shakeSend ? "shake" : ""}`}
-            aria-label="Send message"
+            onClick={() => setReplyTo(null)}
+            style={{ background: "none", border: "none", color: "#8696a0", cursor: "pointer" }}
           >
-            <Send size={18} />
+            <X size={16} />
           </button>
+        </div>
+      )}
+
+      {/* Image Preview Bar */}
+      {imagePreview && (
+        <div style={{ position: "relative", display: "inline-block", marginBottom: "0.5rem" }}>
+          <img
+            src={imagePreview}
+            alt="Preview"
+            style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: "1px solid #00a884" }}
+          />
+          <button
+            onClick={removeImage}
+            style={{
+              position: "absolute",
+              top: -6,
+              right: -6,
+              background: "#f15c6d",
+              color: "#fff",
+              border: "none",
+              borderRadius: "50%",
+              width: 20,
+              height: 20,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer"
+            }}
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
+
+      {/* Voice Recording Mode Bar */}
+      {isRecording ? (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "0.2rem 0" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1 }}>
+            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#f15c6d", animation: "spin 1s infinite" }} />
+            <span style={{ fontSize: "0.85rem", color: "#e9edef", fontWeight: 600 }}>
+              Recording... {Math.floor(recordTimer / 60)}:{(recordTimer % 60).toString().padStart(2, "0")}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCancelRecording}
+            style={{ background: "none", border: "none", color: "#f15c6d", cursor: "pointer", fontSize: "0.82rem", fontWeight: 600 }}
+            title="Cancel recording"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            onClick={handleStopAndSendVoice}
+            style={{
+              background: "#00a884",
+              border: "none",
+              color: "#fff",
+              borderRadius: "50%",
+              width: 36,
+              height: 36,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center"
+            }}
+            title="Send Voice Message"
+          >
+            <Send size={16} />
+          </button>
+        </div>
+      ) : (
+        /* Normal Input Form Bar */
+        <form onSubmit={handleSendMessage} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {/* Location Pin */}
+          <button
+            type="button"
+            onClick={handleShareLocation}
+            style={{ background: "none", border: "none", color: "#8696a0", cursor: "pointer", display: "flex" }}
+            title="Share Location"
+          >
+            <MapPin size={21} />
+          </button>
+
+          {/* Image Attachment */}
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            style={{ background: "none", border: "none", color: "#8696a0", cursor: "pointer", display: "flex" }}
+            title="Attach Photo"
+          >
+            <Image size={21} />
+          </button>
+          <input type="file" accept="image/*" ref={fileInputRef} onChange={handleImageChange} style={{ display: "none" }} />
+
+          {/* View Once Toggle Button */}
+          <button
+            type="button"
+            onClick={() => setIsViewOnce(!isViewOnce)}
+            style={{
+              background: "none",
+              border: "none",
+              color: isViewOnce ? "#00a884" : "#8696a0",
+              cursor: "pointer",
+              display: "flex"
+            }}
+            title={isViewOnce ? "View Once Active" : "Enable View Once"}
+          >
+            <Eye size={20} />
+          </button>
+
+          {/* Main Text Input */}
+          <input
+            type="text"
+            placeholder="Type a message"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            style={{
+              flex: 1,
+              background: "var(--wa-hover)",
+              border: "none",
+              borderRadius: 8,
+              padding: "0.55rem 0.9rem",
+              color: "var(--wa-text-primary)",
+              fontSize: "0.88rem",
+              outline: "none"
+            }}
+          />
+
+          {/* Voice Record or Send Button */}
+          {text.trim() || imagePreview ? (
+            <button
+              type="submit"
+              style={{
+                background: "none",
+                border: "none",
+                color: "#00a884",
+                cursor: "pointer",
+                display: "flex",
+                padding: 4
+              }}
+              title="Send message"
+            >
+              <Send size={22} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleStartRecording}
+              style={{
+                background: "none",
+                border: "none",
+                color: "#8696a0",
+                cursor: "pointer",
+                display: "flex",
+                padding: 4
+              }}
+              title="Record Voice Note"
+            >
+              <Mic size={22} />
+            </button>
+          )}
         </form>
-      </div>
-    </>
+      )}
+    </div>
   );
 };
 

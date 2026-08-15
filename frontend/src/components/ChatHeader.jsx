@@ -1,193 +1,250 @@
-import { useEffect, useState } from "react";
-import { X, CheckCircle, MinusCircle } from "lucide-react";
+import { useState } from "react";
 import { useAuthStore } from "../store/useAuthStore";
-import { useThemeStore } from "../store/useThemeStore";
-
 import { useChatStore } from "../store/useChatStore";
+import { useCallStore } from "../store/useCallStore";
+import { Phone, Video, Search, ArrowLeft, Edit2, Check, X } from "lucide-react";
 
 const ChatHeader = () => {
-    const { theme } = useThemeStore(); // ✅ add this line
-
-  const { selectedUser, setSelectedUser } = useChatStore();
+  const { selectedUser, setSelectedUser, getDisplayName, setCustomNickname } = useChatStore();
+  const { initiateCall } = useCallStore();
   const { onlineUsers } = useAuthStore();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    return () => setMounted(false);
-  }, [selectedUser]);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [nicknameInput, setNicknameInput] = useState("");
 
   if (!selectedUser) return null;
 
   const isOnline = onlineUsers.includes(selectedUser._id);
+  const displayName = getDisplayName(selectedUser);
+
+  const handleOpenEdit = () => {
+    setNicknameInput(displayName);
+    setShowEditModal(true);
+  };
+
+  const handleSaveNickname = (e) => {
+    e.preventDefault();
+    setCustomNickname(selectedUser._id, nicknameInput);
+    setShowEditModal(false);
+  };
 
   return (
     <>
-      <style>{`
-        /* Fade + slide-down */
-        @keyframes fadeSlideDown {
-          0% {
-            opacity: 0;
-            transform: translateY(-15px);
-          }
-          100% {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        @keyframes fadeSlideUp {
-          0% {
-            opacity: 1;
-            transform: translateY(0);
-          }
-          100% {
-            opacity: 0;
-            transform: translateY(-15px);
-          }
-        }
-        /* Slow pulse for online ring */
-        @keyframes pulseGlow {
-          0%, 100% {
-            box-shadow: 0 0 0 0 rgba(34,197,94, 0.7);
-          }
-          50% {
-            box-shadow: 0 0 8px 4px rgba(34,197,94, 0.3);
-          }
-        }
-        /* Avatar scale + bounce */
-        @keyframes avatarBounce {
-          0%, 100% {
-            transform: scale(1);
-          }
-          50% {
-            transform: scale(1.08);
-          }
-        }
-        /* Icon pulse + opacity fade */
-        @keyframes iconPulseOpacity {
-          0%, 100% {
-            opacity: 1;
-            transform: scale(1);
-          }
-          50% {
-            opacity: 0.7;
-            transform: scale(1.1);
-          }
-        }
-        /* Close button hover/focus */
-        .close-btn:hover,
-        .close-btn:focus {
-          background-color: var(--tw-bg-opacity, 1) #d1d5db; /* gray-300 */
-          box-shadow: 0 4px 8px rgb(0 0 0 / 0.1);
-          transform: scale(1.1);
-          transition: background-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
-          outline-offset: 3px;
-        }
-        .dark .close-btn:hover,
-        .dark .close-btn:focus {
-          background-color: #374151; /* gray-700 */
-          box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
-        }
-      `}</style>
-
       <header
-        aria-label={`Chat with ${selectedUser.fullName}`}
-  role="banner"
-  className={`
-    bg-base-100 border-b border-base-300
-    flex items-center justify-between px-4 py-3 rounded-b-lg shadow-sm
-    transition-transform duration-500 ease-in-out
-    ${mounted ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-5"}
-  `}
-  style={{
-    animation: mounted ? "fadeSlideDown 400ms ease forwards" : "fadeSlideUp 300ms ease forwards",
-  }}
->
-        <div className="flex items-center gap-4 min-w-0">
-          {/* Avatar with glowing pulse ring + scale bounce */}
-          <div
-            className="relative"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "0.6rem 1.25rem",
+          background: "var(--wa-panel)",
+          borderBottom: "1px solid var(--wa-border)",
+          color: "var(--wa-text-primary)",
+          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+          flexShrink: 0,
+          zIndex: 20
+        }}
+      >
+        {/* Left: Back Button + Avatar + User Info */}
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+
+          {/* Back Button to return to contact list */}
+          <button
+            onClick={() => setSelectedUser(null)}
             style={{
-              animation: "avatarBounce 2.5s ease-in-out infinite",
+              background: "none",
+              border: "none",
+              color: "var(--wa-accent)",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              padding: "0.3rem 0.5rem",
+              borderRadius: 6
             }}
+            title="Back to Contacts"
           >
+            <ArrowLeft size={20} />
+            <span style={{ fontSize: "0.82rem", fontWeight: 600 }}>Back</span>
+          </button>
+
+          {/* Profile Avatar */}
+          <div style={{ position: "relative" }}>
             <img
               src={selectedUser.profilePic || "/avatar.png"}
-              alt={`${selectedUser.fullName} avatar`}
-              className="w-12 h-12 rounded-full shadow-md object-cover"
-              loading="lazy"
+              alt={displayName}
+              style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }}
             />
-            {isOnline ? (
+            {isOnline && (
               <span
-                aria-label="Online"
-                title="Online"
-                className="absolute bottom-0 right-0 block w-5 h-5 rounded-full bg-green-500 ring-4 ring-green-400"
                 style={{
-                  animation: "pulseGlow 2.5s ease-in-out infinite",
+                  position: "absolute",
+                  bottom: 0,
+                  right: 0,
+                  width: 11,
+                  height: 11,
+                  borderRadius: "50%",
+                  background: "#25d366",
+                  border: "2px solid #202c33"
                 }}
-              />
-            ) : (
-              <span
-                aria-label="Offline"
-                title="Offline"
-                className="absolute bottom-0 right-0 block w-5 h-5 rounded-full bg-gray-400 ring-2 ring-gray-300 transition-colors duration-500"
               />
             )}
           </div>
 
-          {/* User Info */}
-          <div className="flex flex-col min-w-0">
-          <h2
-  className="font-semibold text-lg text-base-content truncate"
-  title={selectedUser.fullName}
->
-  {selectedUser.fullName}
-</h2>
-
-            <div className="flex items-center gap-2">
-              {isOnline ? (
-                <CheckCircle
-                  className="w-5 h-5 text-green-500"
-                  aria-hidden="true"
-                  style={{
-                    animation: "iconPulseOpacity 2s ease-in-out infinite",
-                  }}
-                />
-              ) : (
-                <MinusCircle
-                  className="w-5 h-5 text-gray-400"
-                  aria-hidden="true"
-                  style={{
-                    animation: "iconPulseOpacity 3s ease-in-out infinite",
-                  }}
-                />
-              )}
-             <span
-  className={`text-sm font-medium transition-colors duration-500 ${
-    isOnline
-      ? "text-green-600"  // green is fine as is
-      : "text-base-content/70"  // use theme-aware text with some opacity
-  }`}
->
-  {isOnline ? "Online" : "Offline"}
-</span>
-
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <h3 style={{ fontSize: "0.95rem", fontWeight: 600, margin: 0, color: "#e9edef" }}>
+                {displayName}
+              </h3>
+              <button
+                onClick={handleOpenEdit}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "#8696a0",
+                  cursor: "pointer",
+                  padding: 2,
+                  display: "flex",
+                  alignItems: "center"
+                }}
+                title="Edit Contact Name"
+              >
+                <Edit2 size={14} />
+              </button>
             </div>
+            <p style={{ fontSize: "0.75rem", margin: "2px 0 0", color: isOnline ? "#00a884" : "#8696a0" }}>
+              {isOnline ? "online" : "last seen recently"}
+            </p>
           </div>
         </div>
 
-        {/* Close Button */}
-        <button
-          onClick={() => setSelectedUser(null)}
-          aria-label="Close chat"
-          type="button"
-          className="close-btn p-2 rounded-full bg-gray-100 dark:bg-gray-800 shadow-sm
-            focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-1
-            transition transform"
-        >
-          <X className="w-6 h-6 text-gray-700 dark:text-gray-300" />
-        </button>
+        {/* Right Actions: Voice Call, Video Call, Search */}
+        <div style={{ display: "flex", alignItems: "center", gap: "1.1rem", color: "#aebac1" }}>
+          <button
+            onClick={() => initiateCall(selectedUser, "voice")}
+            style={{ background: "none", border: "none", color: "#aebac1", cursor: "pointer", display: "flex" }}
+            title="Voice Call"
+          >
+            <Phone size={20} />
+          </button>
+
+          <button
+            onClick={() => initiateCall(selectedUser, "video")}
+            style={{ background: "none", border: "none", color: "#aebac1", cursor: "pointer", display: "flex" }}
+            title="Video Call"
+          >
+            <Video size={21} />
+          </button>
+
+          <button
+            style={{ background: "none", border: "none", color: "#aebac1", cursor: "pointer", display: "flex" }}
+            title="Search in conversation"
+          >
+            <Search size={20} />
+          </button>
+        </div>
       </header>
+
+      {/* Edit Nickname Modal */}
+      {showEditModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(0, 0, 0, 0.75)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1rem"
+          }}
+        >
+          <div
+            style={{
+              background: "#202c33",
+              borderRadius: 16,
+              width: "100%",
+              maxWidth: 380,
+              padding: "1.5rem",
+              border: "1px solid #222d34",
+              boxShadow: "0 16px 40px rgba(0,0,0,0.6)"
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+              <h3 style={{ fontSize: "1.05rem", fontWeight: 700, margin: 0, color: "#e9edef" }}>
+                Edit Contact Name
+              </h3>
+              <button
+                onClick={() => setShowEditModal(false)}
+                style={{ background: "none", border: "none", color: "#8696a0", cursor: "pointer" }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <p style={{ fontSize: "0.82rem", color: "#8696a0", marginBottom: "1rem" }}>
+              Set a custom nickname for <strong>{selectedUser.fullName}</strong>. This name will only be visible to you.
+            </p>
+
+            <form onSubmit={handleSaveNickname}>
+              <input
+                type="text"
+                placeholder="Enter custom nickname"
+                value={nicknameInput}
+                onChange={(e) => setNicknameInput(e.target.value)}
+                autoFocus
+                style={{
+                  width: "100%",
+                  background: "#111b21",
+                  border: "1px solid #00a884",
+                  borderRadius: 10,
+                  padding: "0.75rem 1rem",
+                  color: "#e9edef",
+                  fontSize: "0.9rem",
+                  outline: "none",
+                  marginBottom: "1.25rem"
+                }}
+              />
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomNickname(selectedUser._id, "");
+                    setShowEditModal(false);
+                  }}
+                  style={{
+                    padding: "0.5rem 1rem",
+                    background: "transparent",
+                    border: "1px solid #f15c6d",
+                    color: "#f15c6d",
+                    borderRadius: 20,
+                    fontSize: "0.82rem",
+                    fontWeight: 600,
+                    cursor: "pointer"
+                  }}
+                >
+                  Reset Name
+                </button>
+
+                <button
+                  type="submit"
+                  style={{
+                    padding: "0.5rem 1.25rem",
+                    background: "#00a884",
+                    border: "none",
+                    color: "#fff",
+                    borderRadius: 20,
+                    fontSize: "0.82rem",
+                    fontWeight: 700,
+                    cursor: "pointer"
+                  }}
+                >
+                  Save Name
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 };

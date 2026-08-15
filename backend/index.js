@@ -36,9 +36,11 @@ async function startServer() {
         console.log("Setting up routes...");
         const authRoutes = await import("./src/routes/auth.route.js");
         const messageRoutes = await import("./src/routes/message.route.js");
+        const callRoutes = await import("./src/routes/call.route.js");
         
         app.use("/api/auth", authRoutes.default);
         app.use("/api/messages", messageRoutes.default);
+        app.use("/api/calls", callRoutes.default);
         console.log("✅ Routes mounted");
 
         // Production static files

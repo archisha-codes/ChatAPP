@@ -16,11 +16,9 @@ export const useAuthStore = create((set, get) => ({
     checkAuth: async() => {
         try {
             const res = await axiosInstance.get("/auth/check");
-
             set({ authUser: res.data});
-             get().connectSocket();
+            get().connectSocket();
         }catch(error){
-            console.log("Error in checkAuth:",error);
             set({authUser:null});
         } finally {
             set({ isCheckingAuth: false});
@@ -29,12 +27,12 @@ export const useAuthStore = create((set, get) => ({
     signup:async (data) => {
         set({ isSigningUp:true});
         try {
-            const res = await axiosInstance.post("auth/signup",data);
+            const res = await axiosInstance.post("/auth/signup",data);
             set({ authUser:res.data});
-            toast.success("Account created successfullly");
-             get().connectSocket();
+            toast.success("Account created successfully");
+            get().connectSocket();
         }catch(error){
-            toast.error(error.response.data.message);
+            toast.error(error?.response?.data?.message || "Signup failed");
         }finally {
             set({ isSigningUp:false});
         }
@@ -42,15 +40,17 @@ export const useAuthStore = create((set, get) => ({
     logout: async () => {
         try {
             await axiosInstance.post("/auth/logout");
-            set({ authUser:null});
             toast.success("Logged out successfully");
+        } catch (error) {
+            console.log("Logout API error:", error);
+            toast.success("Logged out");
+        } finally {
+            set({ authUser: null });
             get().disconnectSocket();
-        }catch(error){
-            toast.error(error.response.data.message);
         }
     },
     login:async (data) => {
-        set({ isLoggingIng: true});
+        set({ isLoggingIn: true});
         try {
             const res = await axiosInstance.post("/auth/login",data);
             set({ authUser:res.data});
@@ -58,10 +58,10 @@ export const useAuthStore = create((set, get) => ({
 
             get().connectSocket();
         }catch(error){
-            toast.error(error.response.data.message);
+            toast.error(error?.response?.data?.message || "Login failed. Is the server running?");
 
         } finally {
-            set({ isLoggingIng:false})
+            set({ isLoggingIn:false})
 
         }
     },
@@ -73,7 +73,7 @@ export const useAuthStore = create((set, get) => ({
             toast.success("Profile updated successfully");
         }catch(error){
             console.log("error in update Profile:",error);
-            toast.error(error.response.data.message);
+            toast.error(error?.response?.data?.message || "Profile update failed");
         }finally {
             set({isUpdatingProfile:false});
         }

@@ -1,31 +1,44 @@
 import User from "../models/user.model.js";
 import Message from "../models/message.model.js";
 import { v2 as cloudinary } from "cloudinary";
-// Import from socket.js (correct file name)
 import { getReceiverSocketId, io } from "../lib/socket.js";
+import mongoose from "mongoose";
+import { localDb } from "../lib/localDb.js";
+
+const isDbConnected = () => mongoose.connection.readyState === 1;
 
 export const getUsersForSidebar = async (req, res) => {
     try {
         const loggedInUserId = req.user._id;
-        const filteredUsers = await User.find({ _id: { $ne: loggedInUserId } }).select("-password");
+        let filteredUsers;
+        if (isDbConnected()) {
+            filteredUsers = await User.find({ _id: { $ne: loggedInUserId } }).select("-password");
+        } else {
+            filteredUsers = localDb.getAllOtherUsers(loggedInUserId);
+        }
         res.status(200).json(filteredUsers);
     } catch (error) {
-        console.error("Error in getUserForSidebar:", error.message);
+        console.error("Error in getUsersForSidebar:", error.message);
         res.status(500).json({ error: "Internal server error" });
     }
-}
+};
 
 export const getMessages = async (req, res) => {
     try {
         const { id: userToChatId } = req.params;
         const myId = req.user._id;
 
-        const messages = await Message.find({
-            $or: [
-                { senderId: myId, receiverId: userToChatId },
-                { senderId: userToChatId, receiverId: myId },
-            ],
-        });
+        let messages;
+        if (isDbConnected()) {
+            messages = await Message.find({
+                $or: [
+                    { senderId: myId, receiverId: userToChatId },
+                    { senderId: userToChatId, receiverId: myId },
+                ],
+            });
+        } else {
+            messages = localDb.getMessagesBetween(myId, userToChatId);
+        }
         res.status(200).json(messages);
     } catch (error) {
         console.log("Error in getMessages controller: ", error.message);
@@ -39,20 +52,33 @@ export const sendMessage = async (req, res) => {
         const { id: receiverId } = req.params;
         const senderId = req.user._id;
 
-        let imageUrl;
+        let imageUrl = image || "";
         if (image) {
-            const uploadResponse = await cloudinary.uploader.upload(image);
-            imageUrl = uploadResponse.secure_url;
+            try {
+                const uploadResponse = await cloudinary.uploader.upload(image);
+                imageUrl = uploadResponse.secure_url;
+            } catch (err) {
+                console.log("Cloudinary image upload fallback to raw image");
+            }
         }
 
-        const newMessage = new Message({
-            senderId,
-            receiverId,
-            text,
-            image: imageUrl,
-        });
-
-        await newMessage.save();
+        let newMessage;
+        if (isDbConnected()) {
+            newMessage = new Message({
+                senderId,
+                receiverId,
+                text,
+                image: imageUrl,
+            });
+            await newMessage.save();
+        } else {
+            newMessage = localDb.createMessage({
+                senderId,
+                receiverId,
+                text,
+                image: imageUrl,
+            });
+        }
 
         const socketId = getReceiverSocketId(receiverId);
         if (socketId) {
@@ -63,4 +89,4 @@ export const sendMessage = async (req, res) => {
         console.log("Error in sendMessage controller: ", error.message);
         res.status(500).json({ error: "Internal server error" });
     }
-}
+};

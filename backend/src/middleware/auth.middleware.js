@@ -1,29 +1,35 @@
 import jwt from "jsonwebtoken";
 import User from "../models/user.model.js";
+import mongoose from "mongoose";
+import { localDb } from "../lib/localDb.js";
 
-export const protectRoute = async (requestAnimationFrame,resizeBy,next) => {
+export const protectRoute = async (req, res, next) => {
     try {
-        const token = requestAnimationFrame.cookies.jwt;
-        if(!token) {
-            return resizeBy.status(401).json({message: "Unauthorized - No Token Provided"});
+        const token = req.cookies.jwt;
+        if (!token) {
+            return res.status(401).json({ message: "Unauthorized - No Token Provided" });
         }
 
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        if(!decoded){
-            return resizeBy.status(401).json({ message: "Unauthorized - Invalid Token"});
+        if (!decoded) {
+            return res.status(401).json({ message: "Unauthorized - Invalid Token" });
         }
 
-        const user = await User.findById(decoded.userId).select("-password");
+        let user;
+        if (mongoose.connection.readyState === 1) {
+            user = await User.findById(decoded.userId).select("-password");
+        } else {
+            user = localDb.findUserById(decoded.userId);
+        }
+
         if (!user) {
-            return res.status(404).json({message:"User not found"});
+            return res.status(404).json({ message: "User not found" });
         }
-        requestAnimationFrame.user = user;
 
+        req.user = user;
         next();
+    } catch (error) {
+        console.log("Error in protectRoute middleware: ", error.message);
+        res.status(500).json({ message: "Internal server error" });
     }
-    catch(error){
-        console.log("Error in protecting middleware: ",error.message);
-        res.status(500).json({message:"Internal server error"});
-
-    }
-}
+};
