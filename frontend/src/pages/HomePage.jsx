@@ -36,8 +36,8 @@ const HomePage = () => {
         <Sidebar />
       </div>
 
-      {/* 3. WhatsApp Main Chat Container */}
-      <div style={{ flex: 1, height: "100%", position: "relative", overflow: "hidden" }}>
+      {/* 3. WhatsApp Main Chat Container Column */}
+      <div style={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", minHeight: 0, position: "relative", overflow: "hidden" }}>
         {selectedUser ? <ChatContainer /> : <NoChatSelected />}
       </div>
 

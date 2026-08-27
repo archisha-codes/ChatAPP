@@ -16,8 +16,8 @@ import {
   CheckCheck,
   X,
   ChevronDown,
-  Play,
   Pause,
+  Play,
   Eye,
   MapPin,
   ExternalLink,
@@ -44,7 +44,12 @@ function safeParseSet(key) {
 }
 
 const ChatContainer = () => {
-  const messageEndRef = useRef(null);
+  // 1. REFS
+  const messagesContainerRef = useRef(null);
+  const currentAudioRef = useRef(null);
+  const isNearBottomRef = useRef(true);
+
+  // 2. STORE HOOKS (UNCONDITIONALLY AT TOP)
   const {
     messages = [],
     getMessages,
@@ -55,50 +60,23 @@ const ChatContainer = () => {
     unsubscribeFromMessages,
   } = useChatStore();
   const { authUser, onlineUsers = [] } = useAuthStore();
-  const { wallpaper = "doodle" } = useThemeStore();
+  const { wallpaper = "doodle", customWallpaperUrl } = useThemeStore();
 
-  const isOnline = selectedUser?._id ? (onlineUsers || []).includes(selectedUser._id) : false;
-
-  // State
+  // 3. STATE HOOKS
   const [replyTo, setReplyTo] = useState(null);
   const [activeMenuId, setActiveMenuId] = useState(null);
   const [playingVoiceId, setPlayingVoiceId] = useState(null);
-  const currentAudioRef = useRef(null);
-
-  const handleTogglePlayVoice = (messageId, audioUrl) => {
-    if (playingVoiceId === messageId) {
-      if (currentAudioRef.current) {
-        currentAudioRef.current.pause();
-      }
-      setPlayingVoiceId(null);
-    } else {
-      if (currentAudioRef.current) {
-        currentAudioRef.current.pause();
-      }
-      if (audioUrl) {
-        const audio = new Audio(audioUrl);
-        currentAudioRef.current = audio;
-        audio.play().catch((err) => console.log("Audio play error:", err));
-        setPlayingVoiceId(messageId);
-        audio.onended = () => setPlayingVoiceId(null);
-      } else {
-        setPlayingVoiceId(messageId);
-        setTimeout(() => setPlayingVoiceId(null), 3000);
-      }
-    }
-  };
-
-  // View Once opened IDs state
+  const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false);
   const [viewOnceOpened, setViewOnceOpened] = useState(() => safeParseSet("wa_viewonce_opened"));
   const [activeViewOnceModal, setActiveViewOnceModal] = useState(null);
-
-  // Local interactive states
-  const [reactions, setReactions] = useState({});
   const [starredIds, setStarredIds] = useState(() => safeParseSet("wa_starred"));
   const [pinnedIds, setPinnedIds] = useState(() => safeParseArray("wa_pinned"));
   const [deletedForMeIds, setDeletedForMeIds] = useState(() => safeParseSet("wa_deleted_for_me"));
   const [deletedForEveryoneIds, setDeletedForEveryoneIds] = useState(() => safeParseSet("wa_deleted_everyone"));
 
+  const isOnline = selectedUser?._id ? (onlineUsers || []).includes(selectedUser._id) : false;
+
+  // 4. EFFECT HOOKS
   useEffect(() => {
     if (selectedUser?._id) {
       getMessages(selectedUser._id);
@@ -108,16 +86,61 @@ const ChatContainer = () => {
   }, [selectedUser?._id, getMessages, subscribeToMessages, unsubscribeFromMessages]);
 
   useEffect(() => {
-    if (messageEndRef.current) {
-      messageEndRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages]);
-
-  useEffect(() => {
     const handleOutsideClick = () => setActiveMenuId(null);
     window.addEventListener("click", handleOutsideClick);
     return () => window.removeEventListener("click", handleOutsideClick);
   }, []);
+
+  // Helper: Scroll to bottom
+  const scrollToBottom = (smooth = true) => {
+    const el = messagesContainerRef.current;
+    if (el) {
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: smooth ? "smooth" : "auto"
+      });
+      isNearBottomRef.current = true;
+      setShowScrollBottomBtn(false);
+    }
+  };
+
+  // Scroll listener for container
+  const handleScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 120;
+    isNearBottomRef.current = nearBottom;
+    setShowScrollBottomBtn(distanceFromBottom > 160);
+  };
+
+  // Auto-scroll when active conversation opens
+  useEffect(() => {
+    if (selectedUser?._id) {
+      isNearBottomRef.current = true;
+      setShowScrollBottomBtn(false);
+      const timer = setTimeout(() => scrollToBottom(false), 60);
+      return () => clearTimeout(timer);
+    }
+  }, [selectedUser?._id]);
+
+  // Auto-scroll when messages update
+  useEffect(() => {
+    if (!messages || messages.length === 0) return;
+    const lastMsg = messages[messages.length - 1];
+    const authIdVal = typeof authUser === "object" ? authUser?._id : authUser;
+    const senderIdVal = typeof lastMsg?.senderId === "object" ? lastMsg.senderId?._id : lastMsg?.senderId;
+    const isMyMsg = Boolean(senderIdVal && authIdVal && String(senderIdVal) === String(authIdVal));
+
+    if (isNearBottomRef.current || isMyMsg) {
+      const timer = setTimeout(() => scrollToBottom(true), 40);
+      return () => clearTimeout(timer);
+    } else {
+      setShowScrollBottomBtn(true);
+    }
+  }, [messages, authUser]);
+
+  // ─── CONDITIONAL EARLY RETURNS ───────────────────────────────────
 
   // 1. STATE: LOADING MESSAGES
   if (isMessagesLoading) {
@@ -130,13 +153,13 @@ const ChatContainer = () => {
     );
   }
 
-  // 2. STATE: ACTUAL API REQUEST FAILURE
+  // 2. STATE: API REQUEST FAILURE
   if (isMessagesError) {
     return (
       <div style={{ height: "100%", width: "100%", display: "flex", flexDirection: "column", background: "var(--wa-bg)" }}>
         <ChatHeader />
         <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "2rem", textAlign: "center" }}>
-          <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--wa-hover)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "1rem" }}>
+          <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--wa-panel)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "1rem" }}>
             <span style={{ fontSize: "1.8rem" }}>💬</span>
           </div>
 
@@ -171,7 +194,27 @@ const ChatContainer = () => {
     );
   }
 
-  // Parse Message Utilities
+  // Voice note handler
+  const handleTogglePlayVoice = (messageId, audioUrl) => {
+    if (playingVoiceId === messageId) {
+      if (currentAudioRef.current) currentAudioRef.current.pause();
+      setPlayingVoiceId(null);
+    } else {
+      if (currentAudioRef.current) currentAudioRef.current.pause();
+      if (audioUrl) {
+        const audio = new Audio(audioUrl);
+        currentAudioRef.current = audio;
+        audio.play().catch((err) => console.log("Audio play error:", err));
+        setPlayingVoiceId(messageId);
+        audio.onended = () => setPlayingVoiceId(null);
+      } else {
+        setPlayingVoiceId(messageId);
+        setTimeout(() => setPlayingVoiceId(null), 3000);
+      }
+    }
+  };
+
+  // Message text parser
   const parseMessageText = (text) => {
     if (!text || typeof text !== "string") {
       return { reply: null, isVoice: false, isLocation: false, isViewOnce: false, isDoc: false, isForwarded: false, cleanText: text ? String(text) : "" };
@@ -306,18 +349,29 @@ const ChatContainer = () => {
 
   const currentChatPinned = visibleMessages.filter(msg => safePinnedIds.includes(msg._id));
 
-  const wallpaperObj = (Array.isArray(WALLPAPERS) ? WALLPAPERS : []).find(w => w && w.id === wallpaper) || (WALLPAPERS && WALLPAPERS[0]) || {};
-  const wpStyle = wallpaperObj?.style || {};
-  const wallpaperBg = wpStyle.background || "var(--wa-bg)";
-  const wallpaperBgImage = wpStyle.backgroundImage || "none";
-  const wallpaperBgSize = wpStyle.backgroundSize || "auto";
+  // Resolve Wallpaper styling
+  let wallpaperBg = "var(--wa-bg)";
+  let wallpaperBgImage = "none";
+  let wallpaperBgSize = "auto";
+
+  if (wallpaper === "custom" && customWallpaperUrl) {
+    wallpaperBgImage = `url("${customWallpaperUrl}")`;
+    wallpaperBgSize = "cover";
+  } else {
+    const wallpaperObj = (Array.isArray(WALLPAPERS) ? WALLPAPERS : []).find(w => w && w.id === wallpaper) || (WALLPAPERS && WALLPAPERS[0]) || {};
+    const wpStyle = wallpaperObj?.style || {};
+    wallpaperBg = wpStyle.background || "var(--wa-bg)";
+    wallpaperBgImage = wpStyle.backgroundImage || "none";
+    wallpaperBgSize = wpStyle.backgroundSize || "auto";
+  }
 
   return (
     <div style={{ height: "100%", width: "100%", display: "flex", flexDirection: "column", overflow: "hidden", background: "var(--wa-bg)", color: "var(--wa-text-primary)", position: "relative" }}>
 
+      {/* 1. Chat Header */}
       <ChatHeader />
 
-      {/* Pinned Message Bar */}
+      {/* 2. Pinned Message Bar */}
       {currentChatPinned.length > 0 && currentChatPinned[currentChatPinned.length - 1] && (
         <div style={{ background: "var(--wa-panel)", borderBottom: "1px solid var(--wa-border)", padding: "0.4rem 1rem", display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "0.78rem", zIndex: 20 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, overflow: "hidden", flex: 1 }}>
@@ -333,45 +387,31 @@ const ChatContainer = () => {
         </div>
       )}
 
-      {/* Messages List Area — wallpaper layer */}
-      <div className="space-y-3 relative z-10" style={{ flex: 1, overflowY: "auto", minHeight: 0, padding: "1rem", position: "relative" }}>
-        {/* Wallpaper background layer */}
-        <div
-          aria-hidden="true"
-          style={{
-            position: "sticky",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            width: "100%",
-            height: 0,
-            overflow: "visible",
-            pointerEvents: "none",
-            zIndex: 0
-          }}
-        >
-          <div style={{
-            position: "absolute",
-            top: "-100vh",
-            left: "-100vw",
-            right: "-100vw",
-            bottom: "-100vh",
-            background: wallpaperBg,
-            backgroundImage: wallpaperBgImage,
-            backgroundSize: wallpaperBgSize
-          }} />
-        </div>
-
-        {/* 3. STATE: SUCCESS WITH ZERO MESSAGES */}
+      {/* 3. Scrollable Messages Container with Wallpaper Background */}
+      <div
+        ref={messagesContainerRef}
+        onScroll={handleScroll}
+        style={{
+          flex: 1,
+          overflowY: "auto",
+          minHeight: 0,
+          padding: "1rem 1rem 0.5rem",
+          background: wallpaperBg,
+          backgroundImage: wallpaperBgImage,
+          backgroundSize: wallpaperBgSize,
+          backgroundRepeat: "repeat",
+          backgroundPosition: "center"
+        }}
+      >
+        {/* ZERO MESSAGES STATE */}
         {visibleMessages.length === 0 ? (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "4rem 1rem", color: "var(--wa-text-secondary)", textAlign: "center" }}>
-            <span style={{ fontSize: "2.5rem", marginBottom: "0.5rem" }}>👋</span>
-            <p style={{ margin: 0, fontWeight: 600, color: "var(--wa-text-primary)", fontSize: "1.05rem" }}>No messages yet</p>
-            <p style={{ margin: "4px 0 0", fontSize: "0.85rem" }}>Start the conversation 👋</p>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", padding: "2rem", color: "var(--wa-text-secondary)", textAlign: "center" }}>
+            <span style={{ fontSize: "2.8rem", marginBottom: "0.5rem" }}>👋</span>
+            <p style={{ margin: 0, fontWeight: 700, color: "var(--wa-text-primary)", fontSize: "1.1rem" }}>No messages yet</p>
+            <p style={{ margin: "6px 0 0", fontSize: "0.85rem" }}>Start the conversation 👋</p>
           </div>
         ) : (
-          /* 4. STATE: SUCCESS WITH MESSAGES DISPLAY */
+          /* CHRONOLOGICAL MESSAGES LIST (OLDEST -> NEWEST AT BOTTOM) */
           visibleMessages.map((message) => {
             if (!message || !message._id) return null;
 
@@ -380,7 +420,6 @@ const ChatContainer = () => {
             const isSender = Boolean(senderIdVal && authIdVal && String(senderIdVal) === String(authIdVal));
 
             const parsed = parseMessageText(message.text || "");
-            const reaction = reactions[message._id];
             const isStarred = (starredIds instanceof Set) && starredIds.has(message._id);
             const isPinned = safePinnedIds.includes(message._id);
             const isDeletedEveryone = (deletedForEveryoneIds instanceof Set) && deletedForEveryoneIds.has(message._id);
@@ -390,9 +429,15 @@ const ChatContainer = () => {
               <div
                 key={message._id}
                 id={`msg-${message._id}`}
-                className={`flex items-end gap-2 ${isSender ? "justify-end" : "justify-start"}`}
+                style={{
+                  display: "flex",
+                  alignItems: "flex-end",
+                  gap: 8,
+                  justifyContent: isSender ? "flex-end" : "flex-start",
+                  marginBottom: 12
+                }}
               >
-                {/* Receiver Avatar Photo */}
+                {/* Receiver Avatar */}
                 {!isSender && (
                   <img
                     src={selectedUser?.profilePic || "/avatar.png"}
@@ -402,30 +447,29 @@ const ChatContainer = () => {
                 )}
 
                 {/* Message Bubble Wrapper */}
-                <div className="relative group max-w-[88%] sm:max-w-[70%]">
+                <div style={{ position: "relative", maxWidth: "70%" }}>
 
-                  {/* Dropdown Options Caret Trigger */}
+                  {/* Dropdown Options Trigger */}
                   {!isDeletedEveryone && (
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         setActiveMenuId(activeMenuId === message._id ? null : message._id);
                       }}
-                      style={{ position: "absolute", top: 4, right: 4, background: "transparent", border: "none", color: "var(--wa-text-secondary)", cursor: "pointer", opacity: 0, transition: "opacity 0.2s", zIndex: 10 }}
-                      className="group-hover:opacity-100"
+                      style={{ position: "absolute", top: 4, right: 4, background: "transparent", border: "none", color: "var(--wa-text-secondary)", cursor: "pointer", opacity: 0.7, zIndex: 10 }}
                     >
                       <ChevronDown size={14} />
                     </button>
                   )}
 
-                  {/* Forwarded Header Indicator */}
+                  {/* Forwarded Header */}
                   {parsed.isForwarded && (
                     <span style={{ fontSize: "0.72rem", fontStyle: "italic", color: "var(--wa-text-secondary)", display: "flex", alignItems: "center", gap: 4, marginBottom: 3 }}>
                       <Forward size={12} /> Forwarded
                     </span>
                   )}
 
-                  {/* Bubble Container */}
+                  {/* Message Bubble Box */}
                   <div
                     style={{
                       padding: parsed.isDoc ? "0" : "0.55rem 0.75rem",
@@ -438,36 +482,33 @@ const ChatContainer = () => {
                       overflow: "hidden"
                     }}
                   >
-                    {/* Deleted for Everyone text */}
+                    {/* Deleted Message Notice */}
                     {isDeletedEveryone ? (
                       <p style={{ fontStyle: "italic", color: "var(--wa-text-secondary)", display: "flex", alignItems: "center", gap: 6, margin: "0.5rem" }}>
                         <Ban size={14} /> This message was deleted
                       </p>
                     ) : (
                       <>
-                        {/* PDF / Document Card Rendering */}
+                        {/* PDF / Document Card */}
                         {parsed.isDoc ? (
                           <div className="wa-doc-card">
-                            {/* Banner */}
                             <div className="wa-doc-banner">
-                              {parsed.docTitle || "Mastering Strings"}
+                              {parsed.docTitle || "Document"}
                             </div>
-                            {/* Body */}
                             <div className="wa-doc-body">
                               <div className="wa-pdf-icon">
                                 PDF
                               </div>
                               <div style={{ flex: 1, minWidth: 0 }}>
                                 <p style={{ fontWeight: 600, fontSize: "0.88rem", color: "var(--wa-text-primary)", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                  {parsed.docName || "Day 4 (strings).pdf"}
+                                  {parsed.docName || "file.pdf"}
                                 </p>
                                 <span style={{ fontSize: "0.72rem", color: "var(--wa-text-secondary)" }}>
-                                  {parsed.docInfo || "22 pages · PDF · 1.1 kB"}
+                                  {parsed.docInfo || "PDF Document"}
                                 </span>
                               </div>
                               <Download size={18} style={{ color: "var(--wa-accent)", flexShrink: 0, cursor: "pointer" }} />
                             </div>
-                            {/* Time & Checkmarks footer inside document card */}
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4, padding: "0.3rem 0.6rem", background: "var(--wa-panel)", fontSize: "0.68rem", color: "var(--wa-text-secondary)" }}>
                               <span>{formatMessageTime(message.createdAt)}</span>
                               {isSender && <CheckCheck size={14} style={{ color: isOnline ? "var(--wa-accent-light)" : "var(--wa-text-secondary)" }} />}
@@ -475,7 +516,7 @@ const ChatContainer = () => {
                           </div>
                         ) : (
                           <>
-                            {/* Replied Message */}
+                            {/* Replied Message Preview */}
                             {parsed.reply && (
                               <div style={{ padding: "0.35rem 0.5rem", background: "rgba(0,0,0,0.2)", borderLeft: "3px solid var(--wa-accent)", borderRadius: 4, marginBottom: 6, fontSize: "0.78rem" }}>
                                 <span style={{ fontWeight: 600, color: "var(--wa-accent)", display: "block" }}>{parsed.reply.senderName}</span>
@@ -511,7 +552,7 @@ const ChatContainer = () => {
                                   <img src={message.image} alt="Media" style={{ maxWidth: "100%", maxHeight: 260, borderRadius: 8, marginBottom: 6, objectFit: "cover" }} />
                                 )}
 
-                                {/* Voice Message Player UI */}
+                                {/* Voice Message Player */}
                                 {parsed.isVoice ? (
                                   <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0.3rem 0" }}>
                                     <button
@@ -529,7 +570,7 @@ const ChatContainer = () => {
                                   </div>
                                 ) : null}
 
-                                {/* Location Pin Card */}
+                                {/* Location Pin */}
                                 {parsed.isLocation ? (
                                   <div style={{ padding: "0.4rem 0" }}>
                                     <div style={{ display: "flex", alignItems: "center", gap: 6, color: "var(--wa-accent)", fontWeight: 600, fontSize: "0.85rem", marginBottom: 4 }}>
@@ -541,14 +582,14 @@ const ChatContainer = () => {
                                   </div>
                                 ) : null}
 
-                                {/* Clean Text */}
+                                {/* Message Text */}
                                 {!parsed.isVoice && !parsed.isLocation && !parsed.isDoc && parsed.cleanText ? (
                                   <p style={{ margin: 0, wordBreak: "break-word", lineHeight: 1.4, paddingRight: 16 }}>{parsed.cleanText}</p>
                                 ) : null}
                               </>
                             )}
 
-                            {/* Footer Metadata (Not for doc cards which have internal footer) */}
+                            {/* Message Timestamp & Status Checks */}
                             {!parsed.isDoc && (
                               <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4, marginTop: 2, fontSize: "0.68rem", color: "var(--wa-text-secondary)" }}>
                                 {isPinned && <Pin size={10} style={{ transform: "rotate(45deg)", color: "var(--wa-accent)" }} />}
@@ -602,8 +643,34 @@ const ChatContainer = () => {
             );
           })
         )}
-        <div ref={messageEndRef} />
       </div>
+
+      {/* Floating Scroll-to-Bottom / New Messages Indicator */}
+      {showScrollBottomBtn && (
+        <button
+          onClick={() => scrollToBottom(true)}
+          style={{
+            position: "absolute",
+            bottom: 72,
+            right: 20,
+            background: "var(--wa-panel)",
+            color: "var(--wa-accent)",
+            border: "1px solid var(--wa-border)",
+            borderRadius: 20,
+            padding: "0.45rem 0.9rem",
+            fontSize: "0.78rem",
+            fontWeight: 700,
+            cursor: "pointer",
+            boxShadow: "0 6px 16px rgba(0,0,0,0.4)",
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            zIndex: 40
+          }}
+        >
+          <ChevronDown size={16} /> New messages
+        </button>
+      )}
 
       {/* View Once Fullscreen Modal */}
       {activeViewOnceModal && (
@@ -631,6 +698,7 @@ const ChatContainer = () => {
         </div>
       )}
 
+      {/* 4. Message Input Composer */}
       <MessageInput replyTo={replyTo} setReplyTo={setReplyTo} />
     </div>
   );

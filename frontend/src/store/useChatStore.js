@@ -7,8 +7,9 @@ export const useChatStore = create((set, get) => ({
   messages: [],
   users: [],
   selectedUser: null,
-  isUserLoading: false,
+  isUsersLoading: false,
   isMessagesLoading: false,
+  isMessagesError: false,
 
   // Custom Nicknames State
   customNicknames: JSON.parse(localStorage.getItem("wa_custom_nicknames") || "{}"),
@@ -22,7 +23,7 @@ export const useChatStore = create((set, get) => ({
   // Add-on Features State
   activeTab: "chats", // "chats" | "status" | "archived" | "calls"
   archivedUserIds: new Set(JSON.parse(localStorage.getItem("wa_archived_ids") || "[]")),
-  activeCall: null, // null | { user: object, type: 'voice' | 'video', status: 'ringing' | 'connected' }
+  activeCall: null,
 
   statuses: [],
 
@@ -76,7 +77,7 @@ export const useChatStore = create((set, get) => ({
     set({
       activeCall: {
         user,
-        type, // 'voice' | 'video'
+        type,
         status: "ringing",
         startTime: new Date()
       }
@@ -109,22 +110,22 @@ export const useChatStore = create((set, get) => ({
   },
 
   getUsers: async () => {
-    set({ isUserLoading: true });
+    set({ isUsersLoading: true });
     try {
       const res = await axiosInstance.get("/messages/users");
       set({ users: res.data });
     } catch (error) {
       toast.error(error?.response?.data?.message || "Failed to load users");
     } finally {
-      set({ isUserLoading: false });
+      set({ isUsersLoading: false });
     }
   },
 
   getMessages: async (userId) => {
-    set({ isMessagesLoading: true });
+    set({ isMessagesLoading: true, isMessagesError: false });
     try {
       const res = await axiosInstance.get(`/messages/${userId}`);
-      const fetchedMessages = res.data;
+      const fetchedMessages = Array.isArray(res.data) ? res.data : [];
       set({ messages: fetchedMessages });
 
       // Update last message map for this user
@@ -139,6 +140,8 @@ export const useChatStore = create((set, get) => ({
       // Clear unread count on open
       get().clearUnreadCount(userId);
     } catch (error) {
+      console.error("Error in getMessages:", error);
+      set({ isMessagesError: true });
       toast.error(error?.response?.data?.message || "Failed to load messages");
     } finally {
       set({ isMessagesLoading: false });
@@ -146,11 +149,17 @@ export const useChatStore = create((set, get) => ({
   },
 
   sendMessage: async (messageData) => {
-    const { selectedUser, messages } = get();
+    const { selectedUser } = get();
+    if (!selectedUser?._id) return;
     try {
       const res = await axiosInstance.post(`/messages/send/${selectedUser._id}`, messageData);
       const newMsg = res.data;
-      set({ messages: [...messages, newMsg] });
+      
+      const currentMsgs = get().messages || [];
+      const exists = currentMsgs.some((m) => m._id && newMsg._id && String(m._id) === String(newMsg._id));
+      if (!exists) {
+        set({ messages: [...currentMsgs, newMsg] });
+      }
 
       // Update last message map for selected user
       const currentMap = get().lastMessagesMap;
@@ -169,7 +178,7 @@ export const useChatStore = create((set, get) => ({
     socket.off("newMessage");
     socket.on("newMessage", (newMessage) => {
       const authUserId = useAuthStore.getState().authUser?._id;
-      const otherId = newMessage.senderId === authUserId ? newMessage.receiverId : newMessage.senderId;
+      const otherId = String(newMessage.senderId) === String(authUserId) ? newMessage.receiverId : newMessage.senderId;
 
       // Update last message map
       const currentMap = get().lastMessagesMap;
@@ -178,10 +187,18 @@ export const useChatStore = create((set, get) => ({
       set({ lastMessagesMap: updatedMap });
 
       const currentSelected = get().selectedUser;
-      if (currentSelected && currentSelected._id === newMessage.senderId) {
-        set({ messages: [...get().messages, newMessage] });
+      if (
+        currentSelected &&
+        (String(currentSelected._id) === String(newMessage.senderId) ||
+         String(currentSelected._id) === String(newMessage.receiverId))
+      ) {
+        const currentMsgs = get().messages || [];
+        const exists = currentMsgs.some((m) => m._id && newMessage._id && String(m._id) === String(newMessage._id));
+        if (!exists) {
+          set({ messages: [...currentMsgs, newMessage] });
+        }
         get().clearUnreadCount(newMessage.senderId);
-      } else if (newMessage.senderId !== authUserId) {
+      } else if (String(newMessage.senderId) !== String(authUserId)) {
         // Increment unread count for incoming message
         const currentUnread = get().unreadCountsMap;
         const newCount = (currentUnread[newMessage.senderId] || 0) + 1;
