@@ -69,21 +69,20 @@ async function startServer() {
             });
         });
 
-        // Database connection
-        console.log("Connecting to database...");
-        const { connectDB } = await import("./src/lib/db.js");
-        await connectDB();
-        console.log("✅ Database connected");
-
-        // Start server
+        // Start HTTP & Socket server immediately for zero startup delay on Render
         server.listen(PORT, () => {
             console.log();
             console.log("=".repeat(50));
-            console.log(`🚀 Server running on port ${PORT}`);
+            console.log(`🚀 Server listening instantly on port ${PORT}`);
             console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
             console.log("=".repeat(50));
             console.log();
         });
+
+        // Connect to Database asynchronously in background
+        console.log("Connecting to database asynchronously...");
+        const { connectDB } = await import("./src/lib/db.js");
+        connectDB().catch((err) => console.log("Database connection error (fallback active):", err.message));
 
     } catch (error) {
         console.error("❌ Server startup failed:", error);
