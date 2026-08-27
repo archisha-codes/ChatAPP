@@ -1,5 +1,8 @@
 # 💬 WhatsApp Web Clone | Full-Stack Real-Time Chat Application
 
+🚀 **Live Deployment URL:** [https://full-stack-chat-app-3tnq.onrender.com](https://full-stack-chat-app-3tnq.onrender.com)  
+💻 **GitHub Repository:** [https://github.com/archisha-codes/ChatAPP](https://github.com/archisha-codes/ChatAPP)
+
 A modern, feature-rich WhatsApp Web Clone built using the **MERN Stack** (MongoDB, Express, React, Node.js) and **Socket.IO**. Includes real-time one-on-one messaging, custom wallpapers (preset SVG doodles + custom photo uploads), 35+ global UI themes with persistence, voice/video calls, voice notes, PDF document preview cards, View Once media, message pinning/starring, and an intelligent WhatsApp-style auto-scroll container.
 
 ---
