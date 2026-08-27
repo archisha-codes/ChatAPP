@@ -3,13 +3,14 @@ import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import path from "path";
+import fs from "fs";
 
 dotenv.config();
 
 const PORT = process.env.PORT || 3000;
 const __dirname = path.resolve();
 
-console.log("🚀 Starting production server...");
+console.log("🚀 Starting server initialization...");
 
 async function startServer() {
     try {
@@ -21,9 +22,10 @@ async function startServer() {
         // Middleware setup
         console.log("Setting up middleware...");
         app.use(cors({
-            origin: process.env.NODE_ENV === "production" 
-                ? ["https://full-stack-chat-app-3tnq.onrender.com", "https://localhost:5173"]
-                : "http://localhost:5173",
+            origin: (origin, callback) => {
+                if (!origin) return callback(null, true);
+                return callback(null, true);
+            },
             credentials: true,
         }));
 
@@ -43,16 +45,19 @@ async function startServer() {
         app.use("/api/calls", callRoutes.default);
         console.log("✅ Routes mounted");
 
-        // Production static files
+        // Production static files serving
         if (process.env.NODE_ENV === "production") {
             console.log("Setting up production static files...");
-            app.use(express.static(path.join(__dirname, "../frontend/dist")));
+            const distPath1 = path.join(__dirname, "frontend/dist");
+            const distPath2 = path.join(__dirname, "../frontend/dist");
+            const distPath = fs.existsSync(distPath1) ? distPath1 : distPath2;
+
+            app.use(express.static(distPath));
             
-            // Use a more specific catch-all pattern instead of "*"
             app.get(/^\/(?!api).*/, (req, res) => {
-                res.sendFile(path.join(__dirname, "../frontend", "dist", "index.html"));
+                res.sendFile(path.join(distPath, "index.html"));
             });
-            console.log("✅ Static files configured");
+            console.log("✅ Static files configured from:", distPath);
         }
 
         // Health check endpoint
@@ -76,7 +81,6 @@ async function startServer() {
             console.log("=".repeat(50));
             console.log(`🚀 Server running on port ${PORT}`);
             console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
-            console.log(`🔗 URL: https://full-stack-chat-app-3tnq.onrender.com`);
             console.log("=".repeat(50));
             console.log();
         });
