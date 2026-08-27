@@ -42,23 +42,23 @@ A modern, feature-rich WhatsApp Web Clone built using the **MERN Stack** (MongoD
 
 ---
 
-### 📷 Media Attachments & Image Sharing
-![Media Attachments](docs/screenshots/media_attachments.png)
+### 📞 Call History & Recent Calls Log
+![Recent Calls Log](docs/screenshots/recent_calls.png)
 
 ---
 
-### 📞 Calls & Voice / Video Call Logs
-![Call History & Recent Calls](docs/screenshots/recent_calls.png)
+### 🎨 Global Theme Customization (35+ DaisyUI Themes)
+![Global Theme Selector Grid](docs/screenshots/theme_selector.png)
 
 ---
 
-### 🎨 35+ Global Theme Customization (DaisyUI Themes)
-![Theme Selector Grid](docs/screenshots/theme_selector.png)
-
----
-
-### 🖼️ SVG Doodle & Custom Photo Wallpaper Settings
+### 🖼️ Preset & Custom Photo Wallpaper Settings
 ![Wallpaper Settings & Custom Upload](docs/screenshots/wallpaper_settings.png)
+
+---
+
+### 📷 Media Attachments & Image Sharing
+![Media Attachments Preview](docs/screenshots/media_attachments.png)
 
 ---
 
@@ -87,7 +87,12 @@ full-stack-chat-app/
 │   ├── .env                      # Environment variables
 │   └── package.json
 ├── docs/
-│   └── screenshots/              # Application screenshots and demo media
+│   └── screenshots/              # Application screenshots
+│       ├── chat_interface.png
+│       ├── recent_calls.png
+│       ├── theme_selector.png
+│       ├── wallpaper_settings.png
+│       └── media_attachments.png
 ├── frontend/
 │   ├── src/
 │   │   ├── components/           # UI components (ChatContainer, ChatHeader, Sidebar, LeftRail, MessageInput)
